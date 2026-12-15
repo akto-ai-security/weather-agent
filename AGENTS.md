@@ -2,13 +2,13 @@
 
 Run the commands from the repository root with Docker and Docker Compose v2.
 
-## Configure Bedrock Mantle
+## Configure Thor
 
-Create a local `.env` file with these settings. Fill in your own API key and set the base URL for your region. Git ignores `.env`.
+Create a local `.env` file with these settings for the Thor gateway. Replace `<api_key>` with your API key. Git ignores `.env`. Compose supplies these settings to the HTTP container at startup, and the WebSocket container forwards requests through it.
 
 ```dotenv
-OPENAI_API_KEY=your-bedrock-mantle-api-key
-OPENAI_BASE_URL=https://bedrock-mantle.ap-south-1.api.aws/v1
+OPENAI_API_KEY=<api_key>
+OPENAI_BASE_URL=http://thor.akto.io/v1
 OPENAI_MODEL=openai.gpt-oss-20b
 PORT=8000
 ```
