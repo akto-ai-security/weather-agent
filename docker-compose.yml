@@ -8,3 +8,15 @@ services:
     environment:
       PORT: 80
     restart: unless-stopped
+
+  ws-weather-agent:
+    profiles: ["ws"]
+    build: ./ws-weather-agent
+    depends_on:
+      - weather-agent
+    ports:
+      - "127.0.0.1:8765:8765"
+      - "127.0.0.1:8766:8766"
+    environment:
+      HTTP_AGENT: http://weather-agent:80/chat
+      WS_TOKEN: ${WS_TOKEN:-}
