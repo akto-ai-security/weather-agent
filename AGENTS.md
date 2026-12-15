@@ -15,6 +15,12 @@ PORT=8000
 
 `PORT=8000` reproduces the original local HTTP port. Compose defaults to host port `80` if `PORT` is unset. Uvicorn listens on port `80` inside the HTTP container in either case.
 
+## Build images locally
+
+Build only the HTTP image with `docker compose build weather-agent`. Build both images with `docker compose --profile ws build`. Use the commands below when you want to build and start the containers together.
+
+For local Python setup and the CLI or HTTP API, see [README.md](README.md).
+
 ## HTTP container
 
 ```bash
