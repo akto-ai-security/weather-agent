@@ -58,7 +58,7 @@ def update_session_from_turn(
         for tool_call in tool_calls:
             name = tool_call.get("name") if isinstance(tool_call, dict) else tool_call["name"]
             args = tool_call.get("args") if isinstance(tool_call, dict) else tool_call["args"]
-            if name != "get_weather":
+            if name not in {"get_weather", "get_weather_forecast"}:
                 continue
 
             city = args.get("city", "").strip()

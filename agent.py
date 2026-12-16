@@ -5,6 +5,7 @@ import uuid
 from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
 from langgraph.prebuilt import create_react_agent
+from new_relic_tracing import WeatherTrace
 
 try:
     from langgraph.errors import GraphRecursionError
@@ -17,17 +18,18 @@ from session_store import (
     build_llm_user_message,
     update_session_from_turn,
 )
-from tools import get_weather
+from tools import convert_temperature, get_weather, get_weather_forecast
 
 load_dotenv()
 
 logger = logging.getLogger(__name__)
 
-TOOLS = [get_weather]
+TOOLS = [get_weather, get_weather_forecast, convert_temperature]
 
 SYSTEM_PROMPT = (
     "You are a helpful weather assistant. "
     "Use the get_weather tool when the user asks about current weather in a city. "
+    "Use get_weather_forecast for upcoming weather and convert_temperature for unit conversions. "
     "If the city is ambiguous, ask a brief clarifying question."
 )
 
@@ -108,15 +110,17 @@ def extract_reply(result: dict) -> str:
     raise AgentError(502, "Agent returned no text response")
 
 
-def invoke_agent(agent, message: str, thread_id: str) -> str:
+def invoke_agent(agent, message: str, thread_id: str) -> tuple[str, str | None]:
     session = session_store.get_or_create(thread_id)
     llm_message = build_llm_user_message(session, message)
+    trace = WeatherTrace.configured(thread_id, message)
+    reply = None
 
     try:
-        result = agent.invoke({"messages": [("user", llm_message)]})
+        config = {"callbacks": [trace]} if trace else None
+        result = agent.invoke({"messages": [("user", llm_message)]}, config=config)
         reply = extract_reply(result)
         update_session_from_turn(session, message, reply, result["messages"])
-        return reply
     except AgentError:
         raise
     except GraphRecursionError as exc:
@@ -131,6 +135,9 @@ def invoke_agent(agent, message: str, thread_id: str) -> str:
             502,
             "Weather agent is temporarily unavailable. Please try again.",
         ) from exc
+    finally:
+        trace_id = trace.finish(reply) if trace else None
+    return reply, trace_id
 
 
 def clear_session(thread_id: str) -> None:
@@ -158,12 +165,14 @@ def main():
             break
 
         try:
-            reply = invoke_agent(agent, user_input, thread_id)
+            reply, trace_id = invoke_agent(agent, user_input, thread_id)
         except AgentError as exc:
             print(f"\nAgent error: {exc.message}\n")
             continue
 
         print(f"\nAgent: {reply}\n")
+        if trace_id:
+            print(f"New Relic trace: {trace_id}\n")
 
 
 if __name__ == "__main__":

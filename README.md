@@ -1,6 +1,6 @@
 # Weather Agent (LangGraph + Bedrock Mantle)
 
-A **LangGraph** ReAct agent backed by Amazon Bedrock Mantle via its OpenAI-compatible API. It answers weather questions using a `get_weather` tool (powered by [wttr.in](https://wttr.in/)).
+A **LangGraph** ReAct agent backed by Amazon Bedrock Mantle or another OpenAI-compatible endpoint. It provides current weather and up to three days of forecasts from [wttr.in](https://wttr.in/) and converts temperatures between Celsius and Fahrenheit.
 
 LangChain is used only for primitives (`ChatOpenAI`, `@tool`). The agent loop is a compiled LangGraph from `langgraph.prebuilt.create_react_agent`.
 
@@ -50,6 +50,30 @@ curl -X POST http://localhost:8000/chat \
 
 Interactive API docs: http://localhost:8000/docs
 
+## Chat with New Relic tracing
+
+Set `NEW_RELIC_LICENSE_KEY` in the HTTP container's environment to enable trace export. Set `NEW_RELIC_REGION` to `us`, `eu`, or `jp` for the license key's account and `NEW_RELIC_SERVICE_NAME` to distinguish this deployment. The default service is `akto-weather-agent`. Set `NEW_RELIC_CAPTURE_CONTENT=true` to include prompts, replies, tool arguments, and tool results. Enable content capture only with prompts and tool data you intend to send to that account.
+
+Use the interactive CLI with the running image's configuration:
+
+```bash
+docker compose exec weather-agent python agent.py
+```
+
+Each completed turn prints the trace ID after New Relic accepts the upload. The HTTP `/chat` response also includes `trace_id`. Keep passing the same `thread_id` on HTTP follow-ups to retain the conversation context. Each turn gets a separate trace ID. An empty `trace_id` means tracing was off or the upload did not return an acceptance response. Check the HTTP container logs for the export result.
+
+In New Relic **Query your data**, select the account tied to the ingest license and check the returned ID:
+
+```sql
+FROM Span
+SELECT name, id, `parent.id`, `gen_ai.operation.name`, `gen_ai.tool.name`
+WHERE `service.name` = 'akto-weather-agent' AND `trace.id` = '<TRACE_ID>'
+SINCE 30 minutes ago
+LIMIT 100
+```
+
+The Trace API accepts uploads asynchronously. Allow about a minute for spans to appear. The Akto connector reads the same service using a New Relic User key.
+
 ## Run with Docker
 
 Create a `.env` file with your Bedrock credentials, then:
@@ -78,7 +102,8 @@ docker compose down
 agent.py            # LangGraph agent factory, invoke logic, CLI
 app.py              # FastAPI HTTP server
 session_store.py    # In-memory sessions (not LangGraph checkpointing)
-tools.py            # Weather tool
+tools.py            # Current weather, forecast, and conversion tools
+new_relic_tracing.py # LangChain callbacks and Trace API export
 Dockerfile
 docker-compose.yml
 requirements.txt

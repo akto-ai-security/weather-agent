@@ -7,6 +7,10 @@ services:
       - .env
     environment:
       PORT: 80
+      NEW_RELIC_LICENSE_KEY: ${NEW_RELIC_LICENSE_KEY:-}
+      NEW_RELIC_REGION: ${NEW_RELIC_REGION:-us}
+      NEW_RELIC_SERVICE_NAME: ${NEW_RELIC_SERVICE_NAME:-akto-weather-agent}
+      NEW_RELIC_CAPTURE_CONTENT: ${NEW_RELIC_CAPTURE_CONTENT:-false}
     restart: unless-stopped
 
   ws-weather-agent:

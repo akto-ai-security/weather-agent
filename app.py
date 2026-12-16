@@ -41,6 +41,7 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     reply: str
     thread_id: str
+    trace_id: str | None = None
 
 
 class ErrorResponse(BaseModel):
@@ -74,7 +75,7 @@ def chat(
     # session-based guardrails. No header from the caller means none is sent upstream.
     agent = create_weather_agent(llm, session_id=x_session_id)
     try:
-        reply = invoke_agent(agent, request.message, thread_id)
+        reply, trace_id = invoke_agent(agent, request.message, thread_id)
     except AgentError:
         raise
     except Exception as exc:
@@ -84,7 +85,7 @@ def chat(
             detail="Unexpected server error",
         ) from exc
 
-    return ChatResponse(reply=reply, thread_id=thread_id)
+    return ChatResponse(reply=reply, thread_id=thread_id, trace_id=trace_id)
 
 
 @app.delete("/sessions/{thread_id}")
